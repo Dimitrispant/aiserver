@@ -1,0 +1,26 @@
+# hailo-ollama as a background service. Template: scripts/setup-host.sh fills
+# in the @...@ values and installs it as /etc/systemd/system/hailo-ollama.service.
+# Edit this file, not the installed copy, then run the script again.
+
+[Unit]
+Description=hailo-ollama: chat models on the Raspberry Pi AI HAT+ 2
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USER@
+WorkingDirectory=@HOME@
+ExecStart=@HAILO_OLLAMA@
+Restart=on-failure
+RestartSec=5
+
+# hailo-ollama prints every prompt it receives, so prompts end up in the
+# system log (journalctl -u hailo-ollama). Remove the # below to stop that.
+#StandardOutput=null
+
+# Only for hailo-ollama 5.3.0 or newer: lets other Hailo programs (Whisper,
+# camera apps) use the HAT at the same time. Version 5.1.1 doesn't have it.
+#Environment=HAILO_OLLAMA_VDEVICE_GROUP_ID=SHARED
+
+[Install]
+WantedBy=multi-user.target
