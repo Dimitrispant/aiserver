@@ -1,0 +1,91 @@
+# Tiles on your dashboard. Save the file and the page updates by itself.
+# Values like {{HOMEPAGE_VAR_PI5_IP}} come from the .env file (see docker-compose.yml).
+# The Uptime Kuma and Portainer tiles show an "API Error" until README step 10.
+
+- AI:
+    - Open WebUI:
+        icon: open-webui.png
+        href: "http://{{HOMEPAGE_VAR_PI5_IP}}:8080"
+        description: Chat with your models
+        server: my-docker
+        container: open-webui
+
+    - AI HAT+ 2:
+        icon: mdi-chip
+        description: hailo-ollama · port 8000 · for apps
+        siteMonitor: "http://{{HOMEPAGE_VAR_PI5_IP}}:8000/hailo/v1/list"
+        widget:
+          type: customapi
+          url: "http://{{HOMEPAGE_VAR_PI5_IP}}:8000/api/tags"
+          refreshInterval: 30000
+          mappings:
+            - field: models
+              label: Models downloaded
+              format: size
+
+    - Ollama:
+        icon: ollama.png
+        description: Processor models · port 11434 · for apps
+        siteMonitor: "http://{{HOMEPAGE_VAR_PI5_IP}}:11434/api/version"
+        widget:
+          type: customapi
+          url: "http://{{HOMEPAGE_VAR_PI5_IP}}:11434/api/ps"
+          refreshInterval: 30000
+          mappings:
+            - field: models
+              label: Models in memory
+              format: size
+
+- Automation:
+    - n8n:
+        icon: n8n.png
+        href: "http://{{HOMEPAGE_VAR_PI5_IP}}:5678"
+        description: Automations that use the models
+        server: my-docker
+        container: n8n
+
+    - SearXNG:
+        icon: searxng.png
+        href: "http://{{HOMEPAGE_VAR_PI5_IP}}:8888"
+        description: Private web search
+        server: my-docker
+        container: searxng
+
+    - pgvector:
+        icon: postgresql.png
+        description: Document search database for n8n
+        server: my-docker
+        container: pgvector
+
+    # After turning on Home Assistant (COMPOSE_PROFILES=smarthome in .env),
+    # delete the "# " at the start of the 6 lines below to get its tile.
+    # - Home Assistant:
+    #     icon: home-assistant.png
+    #     href: "http://{{HOMEPAGE_VAR_PI5_IP}}:8123"
+    #     description: Smart home
+    #     server: my-docker
+    #     container: homeassistant
+
+- System:
+    - Uptime Kuma:
+        icon: uptime-kuma.png
+        href: "http://{{HOMEPAGE_VAR_PI5_IP}}:3001"
+        description: Alerts when something goes down
+        server: my-docker
+        container: uptime-kuma
+        widget:
+          type: uptimekuma
+          url: http://uptime-kuma:3001
+          slug: ai
+
+    - Portainer:
+        icon: portainer.png
+        href: "https://{{HOMEPAGE_VAR_PI5_IP}}:9443"
+        description: Manage the containers
+        server: my-docker
+        container: portainer
+        widget:
+          type: portainer
+          url: https://portainer:9443
+          env: "{{HOMEPAGE_VAR_PORTAINER_ENV}}"
+          key: "{{HOMEPAGE_VAR_PORTAINER_KEY}}"

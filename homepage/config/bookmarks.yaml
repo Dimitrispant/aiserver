@@ -1,0 +1,17 @@
+# Links shown under your apps. Add your own the same way (keep the spaces).
+
+- Find models:
+    - Ollama library:
+        - icon: ollama.png
+          href: https://ollama.com/search
+    - AI HAT models (Hailo):
+        - icon: mdi-chip
+          href: https://github.com/hailo-ai/hailo_model_zoo_genai/blob/main/docs/MODELS.rst
+
+- Help:
+    - Open WebUI docs:
+        - icon: open-webui.png
+          href: https://docs.openwebui.com
+    - n8n workflow templates:
+        - icon: n8n.png
+          href: https://n8n.io/workflows/

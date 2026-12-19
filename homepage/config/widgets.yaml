@@ -1,0 +1,28 @@
+# The info bar at the top of the dashboard.
+
+- resources:
+    label: Raspberry Pi 5
+    cpu: true
+    memory: true
+    cputemp: true      # may stay empty on some setups
+    tempmax: 85        # the Pi 5 starts slowing itself down around 80-85 °C
+    units: metric
+    uptime: true
+
+- resources:
+    label: SSD
+    disk: /
+
+# Search box that uses your own SearXNG
+- search:
+    provider: custom
+    url: "http://{{HOMEPAGE_VAR_PI5_IP}}:8888/search?q="
+    target: _blank
+
+- datetime:
+    text_size: xl
+    locale: en-GB
+    format:
+      dateStyle: long
+      timeStyle: short
+      hourCycle: h23

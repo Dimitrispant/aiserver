@@ -1,0 +1,18 @@
+# Look and feel of the dashboard. More options: https://gethomepage.dev/configs/settings/
+
+title: AI Server
+theme: dark
+color: violet
+headerStyle: clean
+statusStyle: dot      # small green/red dot instead of text
+
+layout:
+  AI:
+    style: row
+    columns: 3
+  Automation:
+    style: row
+    columns: 3
+  System:
+    style: row
+    columns: 3
