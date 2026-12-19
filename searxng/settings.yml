@@ -1,0 +1,29 @@
+# SearXNG settings for the AI server. Only the values below differ from
+# SearXNG's own defaults (use_default_settings). All options:
+# https://docs.searxng.org/admin/settings/
+#
+# After editing:  docker compose restart searxng
+# If saving gives "Permission denied", use: sudo nano searxng/settings.yml
+
+use_default_settings: true
+
+general:
+  instance_name: "AI server search"
+
+server:
+  # The real secret comes from SEARXNG_SECRET in .env (see docker-compose.yml),
+  # which replaces this placeholder when the container starts.
+  secret_key: "set-by-SEARXNG_SECRET-in-env"
+  limiter: false          # private instance: no rate limiting, so no Redis/Valkey needed
+  public_instance: false
+  image_proxy: false
+
+search:
+  safe_search: 0
+  autocomplete: ""
+  formats:
+    - html
+    - json                # Open WebUI and n8n read the results as JSON
+
+ui:
+  static_use_hash: true
