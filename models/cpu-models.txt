@@ -1,0 +1,19 @@
+# Models for Ollama on the Pi's processor. Used by:
+#   ./scripts/pull-models.sh cpu minimal       → only the "minimal" lines   (~4 GB)
+#   ./scripts/pull-models.sh cpu               → minimal + recommended      (~12 GB)
+#   ./scripts/pull-models.sh cpu full          → everything below           (~22 GB)
+#
+# GB = approximate download size. Speeds are for a Pi 5 (tokens per second,
+# roughly 0.75 words each). Details and sources: MODELS.md.
+# Edit freely: add a line, or put a # in front of one you don't want.
+#
+# level        model                  GB    what it's for
+minimal        gemma3:4b              3.3   everyday chat, summaries, reading images · ~8-11 tok/s
+minimal        embeddinggemma:300m    0.6   document search in Open WebUI and n8n (embeddings)
+recommended    gemma3:1b              0.8   fastest · quick replies, sorting, Open WebUI's task model · ~18-22 tok/s
+recommended    qwen3.5:4b             3.4   best quality here, tool calling for n8n agents · slow, ~2 tok/s
+recommended    granite4:3b            2.1   tool calling for n8n agents, faster than qwen3.5:4b
+recommended    qwen2.5-coder:3b       1.9   writing and explaining code
+full           gemma4:e2b             7.2   Google's newest small model: images, tools · ~4 tok/s
+full           qwen3-vl:2b            1.9   reading screenshots, photos and scanned pages
+full           qwen3-embedding:0.6b   0.6   stronger embeddings (switch Open WebUI to it, then re-upload documents)

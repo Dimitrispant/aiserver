@@ -1,0 +1,18 @@
+# Models for the AI HAT+ 2 (hailo-ollama). Used by:
+#   ./scripts/pull-models.sh hat          → the "recommended" lines
+#   ./scripts/pull-models.sh hat full     → all lines
+#
+# Hailo renames models between software versions (qwen2.5-instruct:1.5b became
+# qwen2.5:1.5b, for example) and adds or drops some. So each line lists several
+# names, best first, and the script pulls the FIRST one your hailo-ollama
+# offers. See exactly what yours offers:  ./scripts/pull-models.sh hat --list
+#
+# All HAT models see at most 2048 tokens (prompt + history + answer) and run
+# at about 7-10 tokens per second (1-1.5B models). See MODELS.md.
+#
+# level        role        names to try, best first
+recommended    general     qwen2.5:1.5b qwen2.5-instruct:1.5b qwen2:1.5b
+recommended    fast        llama3.2:1b qwen2:1.5b
+recommended    coding      qwen2.5-coder:1.5b
+recommended    reasoning   deepseek-r1:1.5b deepseek_r1:1.5b deepseek_r1_distill_qwen:1.5b
+full           bigger      gemma4:e2b qwen3:4b qwen3:1.7b llama3.2:3b
