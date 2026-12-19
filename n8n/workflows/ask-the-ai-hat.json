@@ -1,0 +1,91 @@
+{
+  "name": "Ask the AI HAT",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "3b1f6f3e-6a2b-4c2e-9d1a-1f0a7c2b9e01",
+      "name": "Run it",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6c2d5a10-2f4e-4b8a-a5c1-0d9e7b3f4a02",
+              "name": "question",
+              "value": "Give me three short tips for keeping a Raspberry Pi cool.",
+              "type": "string"
+            },
+            {
+              "id": "8e4a1b22-7c3d-4e9f-b6a0-2c5d8f1e6b03",
+              "name": "model",
+              "value": "qwen2:1.5b",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "a7d3c9e4-1b2f-4a6d-8e5c-3f0b9d2a7c04",
+      "name": "Question",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $json.model, stream: false, messages: [{ role: 'user', content: $json.question }] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "c5e8b2d1-4f7a-4c3b-9a2e-6d1f0b8c5e05",
+      "name": "AI HAT (hailo-ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [440, 0]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1a9c3e7-5b2d-4e8f-a0c6-9b4d2e7f1a06",
+              "name": "answer",
+              "value": "={{ $json.message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e2b7d4f9-8c1a-4d5e-b3f0-7a6c1d9e2b07",
+      "name": "Answer",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [660, 0]
+    }
+  ],
+  "connections": {
+    "Run it": {
+      "main": [[{ "node": "Question", "type": "main", "index": 0 }]]
+    },
+    "Question": {
+      "main": [[{ "node": "AI HAT (hailo-ollama)", "type": "main", "index": 0 }]]
+    },
+    "AI HAT (hailo-ollama)": {
+      "main": [[{ "node": "Answer", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
