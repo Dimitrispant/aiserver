@@ -1,0 +1,4 @@
+{"messages": [{"role": "user", "content": "Classify this email: Your invoice #4411 is overdue."}, {"role": "assistant", "content": "Category: billing\nUrgency: high"}]}
+{"messages": [{"role": "user", "content": "Classify this email: Team lunch on Friday?"}, {"role": "assistant", "content": "Category: social\nUrgency: low"}]}
+{"messages": [{"role": "user", "content": "Classify this email: Your package will arrive tomorrow between 10:00 and 14:00."}, {"role": "assistant", "content": "Category: delivery\nUrgency: medium"}]}
+{"messages": [{"role": "user", "content": "Classify this email: Reminder: your dentist appointment is on Monday at 09:30."}, {"role": "assistant", "content": "Category: appointment\nUrgency: medium"}]}
