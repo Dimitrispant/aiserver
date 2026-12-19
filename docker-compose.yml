@@ -1,0 +1,257 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  AI server for Raspberry Pi 5 (16 GB) + Raspberry Pi AI HAT+ 2 (Hailo-10H)
+#  Open WebUI · n8n · SearXNG · pgvector · Homepage · Uptime Kuma · Portainer
+#  Optional: Piper + Whisper (voice) · Home Assistant (smarthome)
+#  Self-contained: nothing here needs another server in the house.
+#
+#  The two model engines are NOT in this file. They run directly on the Pi as
+#  services, set up by scripts/setup-host.sh:
+#    hailo-ollama  → models on the AI HAT+ 2      http://<PI5_IP>:8000
+#    Ollama        → models on the Pi's processor  http://<PI5_IP>:11434
+#
+#  Your personal settings (IP, passwords, optional parts) live in the .env file
+#  next to this one (copy .env.example to .env). You normally don't need to
+#  edit this file.
+#
+#  Start or update everything:   docker compose up -d
+#  See what's running:           docker compose ps
+# ─────────────────────────────────────────────────────────────────────────────
+
+name: ai-server
+
+# Keep each app's log small so it can't fill up the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+
+  # ── Open WebUI: ChatGPT-style chat for your local models ──────────────────
+  #    http://<PI5_IP>:8080
+  #    Uses the Pi's own network, like Raspberry Pi's official instructions, so
+  #    127.0.0.1 inside it means "this Pi": the AI HAT models are at
+  #    http://127.0.0.1:8000, Ollama at http://127.0.0.1:11434 and SearXNG at
+  #    http://127.0.0.1:8888. That's also why it has no "ports:" section.
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    container_name: open-webui
+    network_mode: host
+    environment:
+      TZ: "${TZ}"
+      WEBUI_SECRET_KEY: "${WEBUI_SECRET_KEY}"   # keeps everyone logged in across restarts
+      # ↓ Starting values, used ONLY the first time Open WebUI starts with an
+      #   empty database. If you already use Open WebUI, Open WebUI keeps its own
+      #   saved settings: change them in Admin Panel → Settings (README step 10).
+      OLLAMA_BASE_URLS: "http://127.0.0.1:8000;http://127.0.0.1:11434"
+      ENABLE_OPENAI_API: "false"
+      ENABLE_WEB_SEARCH: "true"
+      WEB_SEARCH_ENGINE: "searxng"
+      SEARXNG_QUERY_URL: "http://127.0.0.1:8888/search?q=<query>"
+      WEB_SEARCH_RESULT_COUNT: "3"               # more results overflow small models
+      RAG_EMBEDDING_ENGINE: "ollama"
+      RAG_EMBEDDING_MODEL: "embeddinggemma:300m"
+      RAG_OLLAMA_BASE_URL: "http://127.0.0.1:11434"
+      ENABLE_AUTOCOMPLETE_GENERATION: "false"    # these three make extra model calls
+      ENABLE_FOLLOW_UP_GENERATION: "false"       # after every message, which a Pi
+      ENABLE_TAGS_GENERATION: "false"            # feels; titles stay on
+    volumes:
+      - open-webui:/app/backend/data
+    depends_on:
+      - searxng
+    restart: unless-stopped
+    logging: *logging
+
+  # ── n8n: automations that use the models ──────────────────────────────────
+  #    http://<PI5_IP>:5678
+  #    Inside n8n the model engines are at http://host.docker.internal:8000
+  #    (AI HAT) and http://host.docker.internal:11434 (Ollama).
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest
+    container_name: n8n
+    ports:
+      - "5678:5678"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets n8n reach the engines on the Pi
+    environment:
+      TZ: "${TZ}"
+      GENERIC_TIMEZONE: "${TZ}"               # for Schedule triggers
+      WEBHOOK_URL: "http://${PI5_IP}:5678/"   # address shown on webhook nodes
+      N8N_SECURE_COOKIE: "false"              # allows login over plain http:// on your network
+      N8N_DIAGNOSTICS_ENABLED: "false"        # no usage data sent to n8n
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_RESTRICT_FILE_ACCESS_TO: "/files"   # Read/Write Files nodes use ./n8n/files
+      N8N_DEFAULT_BINARY_DATA_MODE: "filesystem"
+      EXECUTIONS_DATA_PRUNE: "true"           # delete run history older than
+      EXECUTIONS_DATA_MAX_AGE: "336"          # 14 days (in hours) so the disk stays tidy
+    volumes:
+      - n8n_data:/home/node/.n8n              # workflows, credentials, encryption key
+      - ./n8n/files:/files
+      - ./n8n/workflows:/workflows:ro         # example workflows to import
+    depends_on:
+      - pgvector
+      - searxng
+    restart: unless-stopped
+    logging: *logging
+
+  # ── SearXNG: private web search for Open WebUI and n8n ───────────────────
+  #    http://<PI5_IP>:8888
+  #    Results as JSON: http://<PI5_IP>:8888/search?q=test&format=json
+  #    From n8n use http://searxng:8080 (the address inside Docker).
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    ports:
+      - "8888:8080"          # 8080 on the Pi is taken by Open WebUI
+    environment:
+      SEARXNG_BASE_URL: "http://${PI5_IP}:8888/"
+      SEARXNG_SECRET: "${SEARXNG_SECRET}"
+    volumes:
+      - ./searxng:/etc/searxng
+      - searxng_cache:/var/cache/searxng
+    restart: unless-stopped
+    logging: *logging
+
+  # ── pgvector: PostgreSQL with vector search, for n8n document search ─────
+  #    No web page. In n8n: Host "pgvector", Port 5432, Database "vectors",
+  #    User "ai", Password = PGVECTOR_PASSWORD from .env.
+  #    (Used instead of Qdrant: Qdrant's official image doesn't start on the
+  #    Pi 5's standard 16 KB-page kernel. Open WebUI has its own built-in store.)
+  pgvector:
+    image: pgvector/pgvector:pg17
+    container_name: pgvector
+    environment:
+      TZ: "${TZ}"
+      POSTGRES_USER: "ai"
+      POSTGRES_PASSWORD: "${PGVECTOR_PASSWORD}"
+      POSTGRES_DB: "vectors"
+    volumes:
+      - ./pgvector/data:/var/lib/postgresql/data
+      - ./pgvector/init:/docker-entrypoint-initdb.d:ro   # turns on the vector extension once
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ai -d vectors"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Homepage: one dashboard for everything on this Pi ────────────────────
+  #    http://<PI5_IP>:3000
+  #    Tiles, widgets and look are in homepage/config/ (save a file there and
+  #    the page updates by itself).
+  homepage:
+    image: ghcr.io/gethomepage/homepage:latest
+    container_name: homepage
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./homepage/config:/app/config
+      - /var/run/docker.sock:/var/run/docker.sock:ro   # shows whether each app is running
+    environment:
+      # Addresses you may open the dashboard with. It refuses any other, so
+      # add yours (e.g. the Tailscale name) to HOMEPAGE_EXTRA_HOSTS in .env.
+      HOMEPAGE_ALLOWED_HOSTS: "${PI5_IP}:3000${HOMEPAGE_EXTRA_HOSTS:+,}${HOMEPAGE_EXTRA_HOSTS:-}"
+      LOG_TARGETS: "stdout"     # log only to "docker compose logs", not into homepage/config
+      # Values the dashboard config can use as {{HOMEPAGE_VAR_...}}
+      HOMEPAGE_VAR_PI5_IP: "${PI5_IP}"
+      HOMEPAGE_VAR_PORTAINER_KEY: "${PORTAINER_API_KEY:-}"
+      HOMEPAGE_VAR_PORTAINER_ENV: "${PORTAINER_ENV_ID:-3}"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Uptime Kuma: checks the apps and the HAT, alerts you when one fails ──
+  #    http://<PI5_IP>:3001
+  uptime-kuma:
+    image: louislam/uptime-kuma:2
+    container_name: uptime-kuma
+    ports:
+      - "3001:3001"
+    volumes:
+      - uptime-kuma:/app/data
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Portainer: manage the containers from your browser ───────────────────
+  #    https://<PI5_IP>:9443   (note the httpS)
+  #    Only 9443 is published. Portainer's install guide also publishes 8000,
+  #    but on this Pi port 8000 belongs to the AI HAT.
+  portainer:
+    image: portainer/portainer-ce:lts
+    container_name: portainer
+    ports:
+      - "9443:9443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - portainer_data:/data
+    restart: unless-stopped
+    logging: *logging
+
+  # ═════════════════════════ OPTIONAL PARTS ════════════════════════════════
+  #  Turned on with COMPOSE_PROFILES in .env (e.g. COMPOSE_PROFILES=voice).
+
+  # ── Piper: text-to-speech for Home Assistant (profile "voice") ───────────
+  #    Wyoming protocol on port 10200. Voices: https://rhasspy.github.io/piper-samples/
+  piper:
+    image: rhasspy/wyoming-piper:latest
+    container_name: piper
+    profiles: ["voice"]
+    command: --voice ${PIPER_VOICE:-en_US-lessac-medium}
+    ports:
+      - "10200:10200"
+    volumes:
+      - ./piper:/data
+    environment:
+      TZ: "${TZ}"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Whisper: speech-to-text for Home Assistant (profile "voice") ─────────
+  #    Wyoming protocol on port 10300. Runs on the processor: with the HAT's
+  #    current software (5.1.1) hailo-ollama can't share the HAT with other
+  #    programs, so speech stays off the HAT for now (README "Voice").
+  whisper:
+    image: rhasspy/wyoming-whisper:latest
+    container_name: whisper
+    profiles: ["voice"]
+    command: --model ${WHISPER_MODEL:-base-int8} --language ${WHISPER_LANGUAGE:-en}
+    ports:
+      - "10300:10300"
+    volumes:
+      - ./whisper:/data
+    environment:
+      TZ: "${TZ}"
+    restart: unless-stopped
+    logging: *logging
+
+  # ── Home Assistant: smart-home hub (profile "smarthome") ─────────────────
+  #    http://<PI5_IP>:8123
+  #    Uses the Pi's own network so it can find devices in the house.
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    profiles: ["smarthome"]
+    network_mode: host
+    environment:
+      TZ: "${TZ}"
+      DISABLE_JEMALLOC: "true"   # required on the Pi 5's 16 KB-page kernel
+    volumes:
+      - ./homeassistant:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  # Fixed names, so scripts/backup.sh and the restore commands in the README
+  # always find them.
+  open-webui:
+    name: open-webui
+  n8n_data:
+    name: n8n_data
+  uptime-kuma:
+    name: uptime-kuma
+  portainer_data:
+    name: portainer_data
+  searxng_cache:

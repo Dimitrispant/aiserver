@@ -1,0 +1,52 @@
+# Only the files listed with "!" below are tracked by git.
+# Everything else in this folder stays out of git on purpose: your .env
+# (passwords and keys), each app's data folder (pgvector/data, homeassistant/,
+# piper/, whisper/, n8n/files/), the extra files Homepage creates in
+# homepage/config/, the training environment and your models.
+# To track a new file, add a "!/path/to/file" line for it.
+
+/*
+!/.gitignore
+!/.env.example
+!/README.md
+!/MODELS.md
+!/LICENSE
+!/docker-compose.yml
+
+!/host/
+!/scripts/
+!/models/
+
+!/homepage/
+/homepage/*
+!/homepage/config/
+/homepage/config/*
+!/homepage/config/bookmarks.yaml
+!/homepage/config/docker.yaml
+!/homepage/config/services.yaml
+!/homepage/config/settings.yaml
+!/homepage/config/widgets.yaml
+
+!/searxng/
+/searxng/*
+!/searxng/settings.yml
+
+!/pgvector/
+/pgvector/*
+!/pgvector/init/
+
+!/n8n/
+/n8n/*
+!/n8n/workflows/
+!/n8n/files/
+/n8n/files/*
+!/n8n/files/.gitkeep
+
+!/training/
+/training/*
+!/training/README.md
+!/training/setup.sh
+!/training/train.py
+!/training/merge.py
+!/training/to-ollama.sh
+!/training/data.example.jsonl
