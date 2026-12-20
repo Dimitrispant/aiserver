@@ -20,9 +20,12 @@ usage() { sed -n '3,12p' "$0" | sed -E 's/^# {0,2}//'; exit 1; }
 failed=()
 
 # Prints hailo-ollama's streamed download messages as a short progress line.
+# Exit code: 0 = hailo-ollama said "success", 1 = it reported an error,
+#            2 = the messages stopped before either (connection lost?).
 read -r -d '' PROGRESS_PY <<'PY' || true
 import json, sys
 last = ""
+ok = False
 for raw in sys.stdin:
     raw = raw.strip()
     if not raw:
@@ -40,6 +43,8 @@ for raw in sys.stdin:
         print("    error: " + str(msg["error"]))
         sys.exit(1)
     status = str(msg.get("status", ""))
+    if status.lower() == "success":
+        ok = True
     total, done = msg.get("total"), msg.get("completed")
     if isinstance(total, (int, float)) and total and isinstance(done, (int, float)):
         print("\r    %-40s %3d%%" % (status[:40], 100 * done / total), end="", flush=True)
@@ -51,6 +56,7 @@ for raw in sys.stdin:
         last = status
 if last == "bar":
     print()
+sys.exit(0 if ok else 2)
 PY
 
 # ── AI HAT+ 2 (hailo-ollama) ────────────────────────────────────────────────
@@ -62,11 +68,28 @@ hat_available() {
   printf '%s' "$list" | grep -oE '[A-Za-z0-9._-]+:[A-Za-z0-9._-]+' | sort -u
 }
 
+# True if the model is already downloaded (hailo-ollama's /api/tags lists those).
+hat_installed() {
+  local tags
+  tags="$(curl -fsS -m 15 "$HAT_URL/api/tags" 2>/dev/null)" || return 1
+  grep -qxF "$1" <<<"$(grep -oE '[A-Za-z0-9._-]+:[A-Za-z0-9._-]+' <<<"$tags")"
+}
+
 hat_pull() {
+  local st=0
   printf '  ↓ %s\n' "$1"
-  curl -fsS -N -m 7200 "$HAT_URL/api/pull" \
+  # hailo-ollama closes the connection right after "success" without ending its
+  # reply properly, so curl reports "error 18" even when the download worked.
+  # hailo-ollama's own messages decide, not curl's exit code.
+  curl -sS -N -m 7200 "$HAT_URL/api/pull" \
     -H 'Content-Type: application/json' \
-    -d "{\"model\": \"$1\", \"stream\": true}" | python3 -c "$PROGRESS_PY"
+    -d "{\"model\": \"$1\", \"stream\": true}" 2>/dev/null |
+    python3 -c "$PROGRESS_PY" || st=${PIPESTATUS[1]}
+  case "$st" in
+    0) return 0 ;;                  # hailo-ollama said "success"
+    1) return 1 ;;                  # hailo-ollama reported an error
+    *) hat_installed "$1" ;;        # messages broke off: is the model there anyway?
+  esac
 }
 
 pull_hat() {
@@ -102,8 +125,13 @@ pull_hat() {
     *) usage ;;
   esac
 
-  say "Downloading ${#chosen[@]} AI HAT model(s). Each is a few GB, so this takes a while."
+  local -a todo=()
   for m in "${chosen[@]}"; do
+    if hat_installed "$m"; then ok "$m is already downloaded"; else todo+=("$m"); fi
+  done
+  ((${#todo[@]})) || return 0
+  say "Downloading ${#todo[@]} AI HAT model(s). Each is a few GB, so this takes a while."
+  for m in "${todo[@]}"; do
     hat_pull "$m" || { warn "$m failed"; failed+=("hat:$m"); }
   done
 }
