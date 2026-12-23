@@ -31,18 +31,20 @@ ai-server/
 ├── docker-compose.yml          the apps in Docker
 ├── .env.example                template for your settings (copy to .env)
 ├── MODELS.md                   which models to use, how fast they are, how to find new ones
+├── AUTOMATIONS.md              the six ready-made n8n automations and how to set them up
 ├── host/                       service files for hailo-ollama and Ollama (used by setup-host.sh)
 ├── scripts/
 │   ├── setup-host.sh           sets up hailo-ollama + Ollama as services
 │   ├── pull-models.sh          downloads the models
 │   ├── status.sh               one look at everything
 │   ├── backup.sh               nightly backup
+│   ├── n8n-import.sh           imports the automations into n8n
 │   └── lib.sh                  shared helpers for the scripts
 ├── models/                     the model lists pull-models.sh uses (edit freely)
 ├── homepage/config/            the dashboard: tiles, top bar, links, look
 ├── searxng/settings.yml        web search settings
 ├── pgvector/init/              turns on vector search once
-├── n8n/workflows/              example workflow to import
+├── n8n/workflows/              the automations, plus a small example workflow
 ├── training/                   optional: fine-tune your own small model
 ├── .gitignore                  keeps secrets and app data out of git
 └── README.md
@@ -334,6 +336,16 @@ The dashboard only opens at addresses it knows. Add both to `.env`, for example 
 
 ---
 
+## Automations
+
+Six ready-made n8n workflows are in `n8n/workflows/`: a morning briefing, email triage, a weekly research digest,
+searchable home documents with a chat page, self-healing alerts and a weekly server report. They use the HAT for short jobs,
+Ollama for writing, and send their results to Telegram. **[AUTOMATIONS.md](AUTOMATIONS.md)** explains each one; setting them up takes one script:
+
+```bash
+./scripts/n8n-import.sh
+```
+
 ## Optional extras
 
 ### Move to a USB SSD later
@@ -394,6 +406,7 @@ See **[training/README.md](training/README.md)**: LoRA training of models under 
 | Read the engines' logs | `journalctl -u hailo-ollama -f` · `journalctl -u ollama -f` |
 | Restart an engine | `sudo systemctl restart hailo-ollama` · `sudo systemctl restart ollama` |
 | Restart one app | `docker compose restart n8n` |
+| Import or update the automations | `./scripts/n8n-import.sh` (see AUTOMATIONS.md) |
 | Change the dashboard | edit `homepage/config/services.yaml` (tiles) or `bookmarks.yaml` (links) and save |
 
 After `apt full-upgrade` installs a new kernel, the HAT driver rebuilds itself during the update (DKMS). If `/dev/hailo0` is missing after the reboot, run `sudo apt install --reinstall h10-hailort-pcie-driver` and reboot.

@@ -10,6 +10,7 @@
 !/.env.example
 !/README.md
 !/MODELS.md
+!/AUTOMATIONS.md
 !/LICENSE
 !/docker-compose.yml
 
