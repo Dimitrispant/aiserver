@@ -1,0 +1,360 @@
+{
+  "id": "aisResearchWeek1",
+  "name": "Weekly research digest",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly research digest\nEvery Monday at 08:00 each topic in **Settings** is searched with your SearXNG (last 7 days). **gemma3:4b** sums up what's new and Telegram sends one message per topic, with links.\n\nAdd or change topics in **Settings → topics**: each one has a name and the words to search for.",
+        "height": 220,
+        "width": 460,
+        "color": 4
+      },
+      "id": "51668865-00eb-5b9e-bde1-b3a68745eb37",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "330af2ba-093b-5aa8-a901-0c836b837702",
+      "name": "Every Monday at 08:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7dddfd43-e91f-54ee-85c5-b2ef48c32678",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "def19bb0-87ae-506e-89a7-a4dbde4d54d3",
+              "name": "topics",
+              "value": "[{\"name\": \"AI HAT+ 2 and Hailo software\", \"query\": \"Hailo-10H AI HAT+ 2 software update\"}, {\"name\": \"New small models for Ollama\", \"query\": \"new small open-source LLM Ollama\"}, {\"name\": \"Raspberry Pi news\", \"query\": \"Raspberry Pi news\"}]",
+              "type": "array"
+            },
+            {
+              "id": "56e025f3-aa56-5065-ad35-d7845ebc4bc5",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            },
+            {
+              "id": "ae534bad-a717-50e1-bc7a-19ff7053a6b5",
+              "name": "searchLanguage",
+              "value": "en",
+              "type": "string"
+            },
+            {
+              "id": "e64f1ff3-5461-53af-8e35-857e608cde5f",
+              "name": "timeRange",
+              "value": "week",
+              "type": "string"
+            },
+            {
+              "id": "c7ef8ff1-d5b7-51a8-92f9-2863ed839db6",
+              "name": "resultsPerTopic",
+              "value": 6,
+              "type": "number"
+            },
+            {
+              "id": "7995a2a6-e86d-578a-a325-f2e2a8914d18",
+              "name": "writerModel",
+              "value": "gemma3:4b",
+              "type": "string"
+            },
+            {
+              "id": "8bf212ed-6c90-517e-b7d6-ae97757790cc",
+              "name": "ollamaUrl",
+              "value": "http://host.docker.internal:11434",
+              "type": "string"
+            },
+            {
+              "id": "f3be0dd0-c5c1-5cff-9dad-691c7740e946",
+              "name": "searxngUrl",
+              "value": "http://searxng:8080",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "18cdbdad-8d19-57a5-abf7-85c60b6d22c9",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const topics = $('Settings').first().json.topics || [];\nreturn topics.filter((t) => t && t.query).map((t) => ({ json: { name: t.name || t.query, query: t.query } }));\n"
+      },
+      "id": "170c0c61-bfa2-5536-889a-5572b57ff5a7",
+      "name": "Topic list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.searxngUrl }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.query }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "time_range",
+              "value": "={{ $('Settings').first().json.timeRange }}"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Settings').first().json.searchLanguage }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "324de4d8-89e3-5f2f-824d-c89ee69c7543",
+      "name": "Search the web",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst per = Number(s.resultsPerTopic) || 6;\nconst topics = $('Topic list').all().map((i) => i.json);\nreturn $input.all().map((it, i) => {\n  const seen = new Set();\n  const results = (it.json.results || []).filter((r) => r.title && r.url && !seen.has(r.url) && seen.add(r.url)).slice(0, per);\n  const sources = results.map((r, n) => `${n + 1}. ${r.title}\\n${String(r.content || '').replace(/\\s+/g, ' ').slice(0, 400)}`).join('\\n\\n');\n  return { json: { name: topics[i]?.name ?? 'Topic', sources: sources || '(no results this week)',\n    links: results.map((r) => ({ title: r.title, link: r.url })) } };\n});\n"
+      },
+      "id": "2afd1e52-b281-59f0-b99a-79594b7ca52d",
+      "name": "Best results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "796ccab1-077e-5100-a50b-a89060c494f6",
+      "name": "One topic at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ollamaUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.writerModel, stream: false, options: { temperature: 0.3, num_ctx: 8192 }, messages: [ { role: 'system', content: 'You write a short weekly digest in ' + $('Settings').first().json.language + '. Sum up what is new about the topic, using only the search results. Write 3 to 5 short lines that start with \"• \". Plain text, no Markdown. If the results show nothing new, say so in one line.' }, { role: 'user', content: 'Topic: ' + $json.name + '\\n\\nSearch results:\\n' + $json.sources } ] }) }}",
+        "options": {
+          "timeout": 900000
+        }
+      },
+      "id": "a74d20a7-cc17-5005-b5ba-0b185fc2fba6",
+      "name": "Sum it up (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        460
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst topics = $('Best results').all().map((i) => i.json);\nconst answers = $input.all().map((i) => i.json);\nreturn topics.map((t, i) => {\n  let summary = clean(answers[i]?.message?.content);\n  if (!summary || answers[i]?.error) summary = t.links.length ? 'Ollama didn\\'t answer this time. Here are the links:' : 'Nothing found this week.';\n  const links = t.links.slice(0, 6).map((l) => `• <a href=\"${attr(l.link)}\">${esc(cut(l.title, 90))}</a>`).join('\\n');\n  const head = `<b>🔎 ${esc(t.name)}</b>\\n`;\n  const tail = links ? `\\n\\n<b>Sources</b>\\n${links}` : '';\n  return { json: { text: head + esc(cut(summary, 4000 - head.length - tail.length)) + tail } };\n});\n"
+      },
+      "id": "e1c037ed-d5bc-5be6-87a7-4fc13b9e3e94",
+      "name": "Telegram messages",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7eaba43a-bd50-555d-ba7f-4fbbd7fe3d0b",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1680,
+        140
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday at 08:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Topic list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Topic list": {
+      "main": [
+        [
+          {
+            "node": "Search the web",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search the web": {
+      "main": [
+        [
+          {
+            "node": "Best results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Best results": {
+      "main": [
+        [
+          {
+            "node": "One topic at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One topic at a time": {
+      "main": [
+        [
+          {
+            "node": "Telegram messages",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sum it up (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sum it up (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "One topic at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram messages": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}

@@ -1,0 +1,561 @@
+{
+  "id": "aisSelfHealing01",
+  "name": "Self-healing alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Self-healing alerts\nUptime Kuma calls this workflow when a monitor goes down.\nIf the monitor belongs to a container (see **Settings → containers**), n8n checks it in Portainer and starts or restarts it, at most once an hour.\nThe **AI HAT** then writes two lines for Telegram. If the HAT itself is down, a plain message is sent instead.",
+        "height": 230,
+        "width": 500,
+        "color": 4
+      },
+      "id": "49872a02-4e93-57e6-91d8-76b7e617a94b",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "__UPTIME_WEBHOOK_PATH__",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "e5fd369b-d003-533a-b55c-b4d4a907cd87",
+      "name": "Alert from Uptime Kuma",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        360
+      ],
+      "webhookId": "020fc7de-1b26-5977-8f18-1aa25197d1cb"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f153aabb-46e4-5848-b85a-be378f67ef9a",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "5090a003-acd2-59da-a48c-dc7cc2a72326",
+              "name": "containers",
+              "value": "{\"Open WebUI\": \"open-webui\", \"SearXNG\": \"searxng\", \"pgvector\": \"pgvector\", \"Homepage\": \"homepage\"}",
+              "type": "object"
+            },
+            {
+              "id": "35ea4f18-7f8a-5e22-b1e2-f84a9ab36cbe",
+              "name": "hints",
+              "value": "{\"AI HAT models\": \"On the Pi, run: sudo systemctl restart hailo-ollama\", \"Ollama\": \"On the Pi, run: sudo systemctl restart ollama\", \"n8n\": \"On the Pi, run: cd ~/ai-server && docker compose restart n8n\", \"Internet\": \"Check the router and the Pi's network cable.\"}",
+              "type": "object"
+            },
+            {
+              "id": "af567525-2b57-5e12-8fe6-706debe1fc72",
+              "name": "restartLimitMinutes",
+              "value": 60,
+              "type": "number"
+            },
+            {
+              "id": "948882ef-7e30-53bd-8eb8-af4e1c87f0ca",
+              "name": "portainerUrl",
+              "value": "https://portainer:9443",
+              "type": "string"
+            },
+            {
+              "id": "193b6a1a-bacd-5c24-9deb-6e0a70e70be1",
+              "name": "portainerEnvId",
+              "value": "__PORTAINER_ENV_ID__",
+              "type": "string"
+            },
+            {
+              "id": "b657e67a-6719-51b4-92c0-3c11bbb6d437",
+              "name": "hatModel",
+              "value": "qwen2.5-instruct:1.5b",
+              "type": "string"
+            },
+            {
+              "id": "a1b05c2a-60f4-5622-a08a-37482f878a8f",
+              "name": "hatUrl",
+              "value": "http://host.docker.internal:8000",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "eda52c4f-8b45-5bff-9bd8-ccd7c29f6f39",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst body = $('Alert from Uptime Kuma').first().json.body || {};\nconst find = (map, name) => {\n  const key = Object.keys(map || {}).find((k) => k.toLowerCase() === String(name).toLowerCase());\n  return key ? map[key] : '';\n};\nif (!body.heartbeat) {\n  // Uptime Kuma's \"Test\" button sends a message without a heartbeat.\n  return [{ json: { test: true, monitor: 'Uptime Kuma', container: '', error: String(body.msg || '') } }];\n}\nif (body.heartbeat.status !== 0) return [];        // only act when something goes DOWN\nconst monitor = body.monitor?.name || 'Unknown monitor';\nreturn [{ json: {\n  test: false,\n  monitor,\n  error: String(body.heartbeat.msg || body.msg || '').slice(0, 300),\n  container: find(s.containers, monitor),\n  hint: find(s.hints, monitor),\n} }];\n"
+      },
+      "id": "8c09279b-7400-50cc-9c87-d7e4ef854188",
+      "name": "What went down",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f92438f9-0141-5ed4-9a44-cfbb99d0699c",
+              "leftValue": "={{ $json.container }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "cc03555c-4633-5051-a7fb-20b8ad0e0f5d",
+      "name": "Is it a container?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        720,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.portainerUrl }}/api/endpoints/{{ $('Settings').first().json.portainerEnvId }}/docker/containers/{{ $('What went down').first().json.container }}/json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "eb511365-87a2-54f2-9e6d-fbac4e596998",
+      "name": "Check the container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        240
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED__",
+          "name": "Portainer API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst d = $('What went down').first().json;\nconst c = $input.first().json;\nconst memory = $getWorkflowStaticData('global');\nmemory.restarts = memory.restarts || {};\nconst last = memory.restarts[d.container] || 0;\nconst minutes = Math.round((Date.now() - last) / 60000);\nconst limit = Number(s.restartLimitMinutes) || 60;\nlet action = 'none', reason = '';\nif (c.error || !c.State) {\n  reason = 'Portainer did not answer, so nothing was restarted.';\n} else if (last && minutes < limit) {\n  reason = `It was already restarted ${minutes} minute${minutes === 1 ? '' : 's'} ago, so it was not restarted again.`;\n} else {\n  action = c.State.Running ? 'restart' : 'start';\n  memory.restarts[d.container] = Date.now();\n}\nreturn [{ json: { ...d, action, reason, before: c.State?.Status || 'unknown' } }];\n"
+      },
+      "id": "54e8d942-c282-56a8-af97-b1d6e4556cc6",
+      "name": "Decide what to do",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "5082c17c-2abf-5429-90cc-73307eb76c67",
+              "leftValue": "={{ $json.action }}",
+              "rightValue": "none",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "5d92758c-0bdf-5b6f-8ffb-a29d58d9a9bc",
+      "name": "Restart it?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1440,
+        240
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.portainerUrl }}/api/endpoints/{{ $('Settings').first().json.portainerEnvId }}/docker/containers/{{ $('What went down').first().json.container }}/{{ $json.action }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "13c24541-058d-570a-8cf8-141caa92f788",
+      "name": "Start or restart",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED__",
+          "name": "Portainer API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "d436c689-97f6-5275-bc82-f6ef0b02f88f",
+      "name": "Give it 30 seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1920,
+        120
+      ],
+      "webhookId": "9bb97c10-3fc0-5d61-90ed-02bad1f7895d"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.portainerUrl }}/api/endpoints/{{ $('Settings').first().json.portainerEnvId }}/docker/containers/{{ $('What went down').first().json.container }}/json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "ba89d5b5-303d-5967-8891-ca8e66f1f55e",
+      "name": "Check again",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        120
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED__",
+          "name": "Portainer API"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $('Decide what to do').first().json;\nconst r = $('Start or restart').first().json;\nconst after = $input.first().json.State?.Status || 'unknown';\nconst verb = d.action === 'start' ? 'started' : 'restarted';\nconst done = r.error ? `n8n tried to ${d.action} the container ${d.container}, but Portainer said: ${String(r.error.message || r.error).slice(0, 150)}.`\n                     : `n8n ${verb} the container ${d.container}. It is now ${after}.`;\nconst facts = `Monitor \"${d.monitor}\" is DOWN. Error: ${d.error || 'none given'}. The container was ${d.before}. ${done}`;\nconst fallback = `${d.monitor} went down (${d.error || 'no details'}).\\n${done}`;\nreturn [{ json: { monitor: d.monitor, facts, fallback } }];\n"
+      },
+      "id": "73bfe5d3-b8f2-51f9-8ccd-0baa0e15b464",
+      "name": "Facts after the restart",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nif (d.test) {\n  return [{ json: { monitor: 'Uptime Kuma', test: true, facts: '', fallback: '✅ Uptime Kuma can reach n8n. Alerts that n8n handles will arrive here.' } }];\n}\nconst todo = d.container ? d.reason : (d.hint || 'Have a look at the monitor in Uptime Kuma.');\nconst facts = `Monitor \"${d.monitor}\" is DOWN. Error: ${d.error || 'none given'}. ${d.container ? 'The container was ' + d.before + '. ' : ''}${todo}`;\nconst fallback = `${d.monitor} went down (${d.error || 'no details'}).\\n${todo}`;\nreturn [{ json: { monitor: d.monitor, facts, fallback } }];\n"
+      },
+      "id": "8111928d-faeb-541a-a201-6592dfdf8ff8",
+      "name": "Facts without a restart",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        440
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.hatUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.hatModel, stream: false, messages: [ { role: 'system', content: 'You write short alerts for the owner of a home server. Write exactly two short lines in English: what went wrong, and what was done or what to do next. Use only the facts you get. No greeting.' }, { role: 'user', content: $json.facts || 'Test message.' } ] }) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "id": "c8870e40-3ebe-5c54-b2b9-8613ec826447",
+      "name": "Write it up (AI HAT)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        360
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst f = $('Write it up (AI HAT)').first().json;   // AI answer\nconst facts = $input.first().json;\nconst src = $('Facts after the restart').isExecuted ? $('Facts after the restart').first().json\n          : $('Facts without a restart').first().json;\nlet body = clean(f?.message?.content);\nif (src.test || !body || f.error || body.length > 600) body = src.fallback;   // HAT down or unusable: plain text\nreturn [{ json: { text: `<b>🛠️ ${esc(src.monitor)}</b>\\n${esc(body)}` } }];\n"
+      },
+      "id": "7b44c43f-129a-58a9-a32b-29c030faaec1",
+      "name": "Telegram message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2880,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "9b28f0b1-86c0-5401-94c2-09e5801a7a8a",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3120,
+        360
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Alert from Uptime Kuma": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "What went down",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "What went down": {
+      "main": [
+        [
+          {
+            "node": "Is it a container?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is it a container?": {
+      "main": [
+        [
+          {
+            "node": "Check the container",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Facts without a restart",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the container": {
+      "main": [
+        [
+          {
+            "node": "Decide what to do",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Decide what to do": {
+      "main": [
+        [
+          {
+            "node": "Restart it?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Restart it?": {
+      "main": [
+        [
+          {
+            "node": "Start or restart",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Facts without a restart",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start or restart": {
+      "main": [
+        [
+          {
+            "node": "Give it 30 seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Give it 30 seconds": {
+      "main": [
+        [
+          {
+            "node": "Check again",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check again": {
+      "main": [
+        [
+          {
+            "node": "Facts after the restart",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facts after the restart": {
+      "main": [
+        [
+          {
+            "node": "Write it up (AI HAT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Facts without a restart": {
+      "main": [
+        [
+          {
+            "node": "Write it up (AI HAT)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write it up (AI HAT)": {
+      "main": [
+        [
+          {
+            "node": "Telegram message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}

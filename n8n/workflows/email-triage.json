@@ -1,0 +1,417 @@
+{
+  "id": "aisEmailTriage01",
+  "name": "Email triage",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Email triage\nFor every new email the **AI HAT** decides: needs a reply, bill, newsletter or other.\nNeeds a reply → **gemma3:4b** writes a summary and a draft answer → Telegram.\nBills → a short note on Telegram. The rest is left alone.\n\nEmails stay unread and untouched in your mailbox. Only mail that arrives after you publish this workflow is checked.",
+        "height": 240,
+        "width": 480,
+        "color": 4
+      },
+      "id": "2b368a19-fa7c-5b13-8c9d-ec172e9f083c",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "mailbox": "INBOX",
+        "postProcessAction": "nothing",
+        "format": "simple",
+        "downloadAttachments": false,
+        "options": {}
+      },
+      "id": "0b3ec6d5-41d5-51ff-bfb1-7050040348bc",
+      "name": "New email",
+      "type": "n8n-nodes-base.emailReadImap",
+      "typeVersion": 2.2,
+      "position": [
+        0,
+        300
+      ],
+      "credentials": {
+        "imap": {
+          "id": "__CRED__",
+          "name": "Mail"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "52b2f34f-8fc4-5308-bee1-c646fe895709",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "f4890b1b-f2d9-567a-b7c3-d0d85ac5e3bd",
+              "name": "yourName",
+              "value": "Dimitris",
+              "type": "string"
+            },
+            {
+              "id": "192ed7ad-bce0-598a-9c66-ab20666e5b49",
+              "name": "notifyBills",
+              "value": true,
+              "type": "boolean"
+            },
+            {
+              "id": "127202d8-5e88-559e-bfe8-1ea8f4937523",
+              "name": "hatModel",
+              "value": "qwen2.5-instruct:1.5b",
+              "type": "string"
+            },
+            {
+              "id": "13fe11a6-6654-59cf-89a8-ed67bdd9790b",
+              "name": "writerModel",
+              "value": "gemma3:4b",
+              "type": "string"
+            },
+            {
+              "id": "f4737182-b38e-567c-a758-42917a50533c",
+              "name": "hatUrl",
+              "value": "http://host.docker.internal:8000",
+              "type": "string"
+            },
+            {
+              "id": "fa37cdbd-323b-5fa2-b433-dc3cd75ca69e",
+              "name": "ollamaUrl",
+              "value": "http://host.docker.internal:11434",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "4b55f58b-4ddb-557c-8621-ba9560e8aa30",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const strip = (html) => String(html || '')\n  .replace(/<(style|script)[\\s\\S]*?<\\/\\1>/gi, ' ').replace(/<br\\s*\\/?>|<\\/p>|<\\/div>/gi, '\\n')\n  .replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<')\n  .replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, \"'\").replace(/&quot;/g, '\"');\nconst oldest = Date.now() - 3 * 24 * 3600 * 1000;\nconst out = [];\nfor (const item of $('New email').all()) {\n  const e = item.json;\n  const from = String(e.from?.text ?? e.from ?? e.metadata?.from ?? '').trim();\n  const subject = String(e.subject ?? e.metadata?.subject ?? '(no subject)').trim();\n  const date = e.date ?? e.metadata?.date ?? '';\n  if (Date.parse(date) && Date.parse(date) < oldest) continue;    // skip old mail\n  let body = String(e.textPlain || e.text || '').trim();\n  if (!body) body = strip(e.textHtml || e.html);\n  body = body.replace(/\\r/g, '').replace(/\\n{3,}/g, '\\n\\n').replace(/[ \\t]+/g, ' ').trim();\n  out.push({ json: { from, subject, date, snippet: body.slice(0, 1500), body: body.slice(0, 3000) } });\n}\nreturn out;\n"
+      },
+      "id": "b5d6640d-2ff0-5ad1-886c-9572af54b927",
+      "name": "Prepare the emails",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "eca4a4ba-a14f-51c9-8425-dfc4f2551dfd",
+      "name": "One email at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.hatUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.hatModel, stream: false, messages: [ { role: 'system', content: 'You sort emails. Answer with one word only: reply, bill, newsletter or other.\\nreply = a person wrote and expects an answer.\\nbill = an invoice, payment request, receipt or bill.\\nnewsletter = marketing, news, notifications or other automated mail.\\nother = anything else.' }, { role: 'user', content: 'From: ' + $json.from + '\\nSubject: ' + $json.subject + '\\n\\n' + $json.snippet } ] }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "72faec60-8b23-576b-8e03-5e403b8f9945",
+      "name": "Sort with the AI HAT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        460
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const emails = $('Prepare the emails').all().map((i) => i.json);\nconst answers = $input.all().map((i) => i.json);\nreturn emails.map((e, i) => {\n  const said = String(answers[i]?.message?.content || '').toLowerCase();\n  let category = ['reply', 'bill', 'newsletter', 'other'].find((c) => said.includes(c)) || 'other';\n  // Automated senders never need a personal reply.\n  if (category === 'reply' && /no-?reply|noreply|donotreply|notification|newsletter|mailer-daemon/i.test(e.from)) category = 'newsletter';\n  return { json: { ...e, category } };\n});\n"
+      },
+      "id": "02a46434-5b0a-50df-95b3-e11544d1ec5d",
+      "name": "Pick the category",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "return $input.all().filter((i) => i.json.category === 'reply');\n"
+      },
+      "id": "c33e11b5-1f46-5fe4-af69-3d69804c7703",
+      "name": "Emails to answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nif (!$('Settings').first().json.notifyBills) return [];\nreturn $input.all().filter((i) => i.json.category === 'bill').map((i) => {\n  const e = i.json;\n  const text = `<b>🧾 Bill or payment</b>\\n<b>From:</b> ${esc(cut(e.from, 120))}\\n<b>Subject:</b> ${esc(cut(e.subject, 200))}`\n    + (Date.parse(e.date) ? `\\n<b>Received:</b> ${esc(new Date(e.date).toLocaleString('en-GB', { timeZone: $now.zoneName }))}` : '');\n  return { json: { text } };\n});\n"
+      },
+      "id": "dd5e53e0-338c-5bdd-a102-ad38ecfe8166",
+      "name": "Bills",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "79a02f3c-20fc-57fc-9203-aec7e442d933",
+      "name": "One reply at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1440,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ollamaUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.writerModel, stream: false, options: { temperature: 0.5, num_ctx: 8192 }, messages: [ { role: 'system', content: 'You help ' + $('Settings').first().json.yourName + ' with email. Write in the same language as the email. Answer in exactly this format:\\nSUMMARY: one or two sentences about what the sender wants\\nDRAFT:\\na short, friendly reply that ' + $('Settings').first().json.yourName + ' could send, signed with ' + $('Settings').first().json.yourName }, { role: 'user', content: 'From: ' + $json.from + '\\nSubject: ' + $json.subject + '\\n\\n' + $json.body } ] }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "fc7ae6f2-1eb3-5201-bbee-d0eabac75e2a",
+      "name": "Summary and draft (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst emails = $('Emails to answer').all().map((i) => i.json);\nconst answers = $input.all().map((i) => i.json);\nreturn emails.map((e, i) => {\n  const a = clean(answers[i]?.message?.content);\n  let summary = '', draft = '';\n  const m = a.match(/SUMMARY:\\s*([\\s\\S]*?)\\s*DRAFT:\\s*([\\s\\S]*)/i);\n  if (m) { summary = m[1].trim(); draft = m[2].trim(); }\n  else if (a) { summary = a; }\n  if (!summary) summary = cut(e.snippet, 300);           // Ollama didn't answer: show the start of the email\n  let text = `<b>✉️ Needs a reply</b>\\n<b>From:</b> ${esc(cut(e.from, 120))}\\n<b>Subject:</b> ${esc(cut(e.subject, 200))}\\n\\n${esc(cut(summary, 800))}`;\n  if (draft) text += `\\n\\n<b>Draft reply</b>\\n${esc(cut(draft, 2500))}`;\n  return { json: { text } };\n});\n"
+      },
+      "id": "74fa339a-ec67-5bda-a184-150a310e575c",
+      "name": "Reply message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "3554fc9c-f21d-5c34-91b1-8d270d573635",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1920,
+        160
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "New email": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Prepare the emails",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare the emails": {
+      "main": [
+        [
+          {
+            "node": "One email at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One email at a time": {
+      "main": [
+        [
+          {
+            "node": "Pick the category",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Sort with the AI HAT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sort with the AI HAT": {
+      "main": [
+        [
+          {
+            "node": "One email at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick the category": {
+      "main": [
+        [
+          {
+            "node": "Emails to answer",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Bills",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Emails to answer": {
+      "main": [
+        [
+          {
+            "node": "One reply at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One reply at a time": {
+      "main": [
+        [
+          {
+            "node": "Reply message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summary and draft (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summary and draft (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "One reply at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Bills": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}

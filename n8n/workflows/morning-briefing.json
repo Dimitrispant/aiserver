@@ -1,0 +1,619 @@
+{
+  "id": "aisMorningBrief1",
+  "name": "Morning briefing",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Morning briefing\nEvery day at 07:30: weather, news feeds and news searches.\nThe **AI HAT** shrinks each item to one sentence, **gemma3:4b** writes the briefing, Telegram delivers it.\n\nChange feeds, topics, city and language in **Settings**. Change the time in **Every morning at 07:30**.",
+        "height": 220,
+        "width": 460,
+        "color": 4
+      },
+      "id": "d6a36435-67af-58dc-aff0-4fc9b9f6595b",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 7 * * *"
+            }
+          ]
+        }
+      },
+      "id": "85a1075f-1fba-5999-9cba-407dd0af0507",
+      "name": "Every morning at 07:30",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "49644006-21a2-51cf-8ced-a4fc9cad40bd",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "cfa6cdf6-8600-5e73-9df2-d94a2d40f277",
+              "name": "city",
+              "value": "Athens",
+              "type": "string"
+            },
+            {
+              "id": "60ce929a-ac45-51b4-8269-33d23bf9b512",
+              "name": "latitude",
+              "value": 37.98,
+              "type": "number"
+            },
+            {
+              "id": "0fc07cfb-a686-503c-8500-a651b48dcb56",
+              "name": "longitude",
+              "value": 23.73,
+              "type": "number"
+            },
+            {
+              "id": "4ead96f6-fd0a-5d00-a70b-5bf76af222a0",
+              "name": "language",
+              "value": "English",
+              "type": "string"
+            },
+            {
+              "id": "1430262b-75b4-539d-aeb7-faa5bb754c89",
+              "name": "feeds",
+              "value": "[\"https://feeds.bbci.co.uk/news/world/rss.xml\", \"https://www.raspberrypi.com/news/feed/\", \"https://hnrss.org/frontpage\"]",
+              "type": "array"
+            },
+            {
+              "id": "2cd04806-72d5-50e5-971e-a33957f0087a",
+              "name": "itemsPerFeed",
+              "value": 4,
+              "type": "number"
+            },
+            {
+              "id": "b4e2ec8a-7f0e-53f7-b851-dbedaf743193",
+              "name": "newsTopics",
+              "value": "[\"Greece\", \"Athens\"]",
+              "type": "array"
+            },
+            {
+              "id": "8c1b1f29-d20b-53b8-a376-fd011812897f",
+              "name": "searchLanguage",
+              "value": "en",
+              "type": "string"
+            },
+            {
+              "id": "40abc2ac-5768-5b9d-b150-c40fcf923c61",
+              "name": "resultsPerTopic",
+              "value": 3,
+              "type": "number"
+            },
+            {
+              "id": "9da84c1a-2701-53d4-a2ad-c91843aedcb5",
+              "name": "hatModel",
+              "value": "qwen2.5-instruct:1.5b",
+              "type": "string"
+            },
+            {
+              "id": "7f8c1aa4-d0b2-5308-ad5f-8a36bd475bb0",
+              "name": "writerModel",
+              "value": "gemma3:4b",
+              "type": "string"
+            },
+            {
+              "id": "c6efa711-39d2-5bd3-bbd2-ae0b2a9d62b5",
+              "name": "hatUrl",
+              "value": "http://host.docker.internal:8000",
+              "type": "string"
+            },
+            {
+              "id": "c4bf1d69-2ac7-52ca-abe6-9746c9f03a89",
+              "name": "ollamaUrl",
+              "value": "http://host.docker.internal:11434",
+              "type": "string"
+            },
+            {
+              "id": "428732a5-7ffa-5698-9681-9d5838e56e2f",
+              "name": "searxngUrl",
+              "value": "http://searxng:8080",
+              "type": "string"
+            },
+            {
+              "id": "c082d45d-a122-596e-83ed-59fa8edb1e95",
+              "name": "weatherUrl",
+              "value": "https://api.open-meteo.com/v1/forecast",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "fb72424a-7935-5348-9d4c-55a3b13d059e",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.weatherUrl }}",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "latitude",
+              "value": "={{ $json.latitude }}"
+            },
+            {
+              "name": "longitude",
+              "value": "={{ $json.longitude }}"
+            },
+            {
+              "name": "current",
+              "value": "temperature_2m,weather_code"
+            },
+            {
+              "name": "daily",
+              "value": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+            },
+            {
+              "name": "timezone",
+              "value": "auto"
+            },
+            {
+              "name": "forecast_days",
+              "value": "1"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000
+        }
+      },
+      "id": "32a3d68d-c7f8-581a-912f-7b8b27db0c3d",
+      "name": "Get the weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst w = $input.first().json;\nconst codes = {0: 'clear sky', 1: 'mainly clear', 2: 'partly cloudy', 3: 'overcast', 45: 'fog', 48: 'fog',\n  51: 'light drizzle', 53: 'drizzle', 55: 'heavy drizzle', 56: 'freezing drizzle', 57: 'freezing drizzle',\n  61: 'light rain', 63: 'rain', 65: 'heavy rain', 66: 'freezing rain', 67: 'freezing rain',\n  71: 'light snow', 73: 'snow', 75: 'heavy snow', 77: 'snow grains', 80: 'light showers', 81: 'showers',\n  82: 'heavy showers', 85: 'snow showers', 86: 'heavy snow showers', 95: 'thunderstorm',\n  96: 'thunderstorm with hail', 99: 'thunderstorm with hail'};\nlet weather = `Weather for ${s.city}: not available right now.`;\nif (w && w.current && w.daily) {\n  const d = w.daily;\n  weather = `Weather for ${s.city}: now ${Math.round(w.current.temperature_2m)}°C, ${codes[w.current.weather_code] ?? 'mixed'}. `\n    + `Today ${Math.round(d.temperature_2m_min[0])} to ${Math.round(d.temperature_2m_max[0])}°C, `\n    + `${codes[d.weather_code[0]] ?? 'mixed'}, ${d.precipitation_probability_max?.[0] ?? 0}% chance of rain.`;\n}\nreturn [{ json: { weather } }];\n"
+      },
+      "id": "3510a6e3-0eb9-57a0-875a-e32dbd4040e2",
+      "name": "Weather in words",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const feeds = $('Settings').first().json.feeds || [];\n// Always pass on at least one item, so the rest of the workflow still runs.\nreturn (feeds.length ? feeds : ['']).map((url) => ({ json: { url } }));\n"
+      },
+      "id": "58df1432-82e2-5710-9a8d-8c6a89d23036",
+      "name": "Feed list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        960,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "options": {}
+      },
+      "id": "aaab0b47-c34b-5401-acc3-9608fb14ce30",
+      "name": "Read the news feeds",
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        1200,
+        300
+      ],
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst perFeed = Number(s.itemsPerFeed) || 4;\nconst since = Date.now() - 36 * 3600 * 1000;   // the last day and a half\nconst groups = {};\n$input.all().forEach((item, i) => {\n  const j = item.json;\n  if (!j || !j.title || j.error) return;\n  let feed = 'feed';\n  try { feed = $('Feed list').itemMatching(i).json.url || feed; } catch (e) {}   // which feed this came from\n  const time = Date.parse(j.isoDate || j.pubDate || '') || 0;\n  if (time && time < since) return;\n  (groups[feed] ??= []).push({ time, j });\n});\nconst out = [];\nfor (const [feed, list] of Object.entries(groups)) {\n  const source = feed.replace(/^\\w+:\\/\\//, '').split(/[/:]/)[0].replace(/^(www|feeds|rss)\\./, '');\n  list.sort((a, b) => b.time - a.time);\n  for (const { j } of list.slice(0, perFeed)) {\n    out.push({ json: { kind: 'news', source, title: j.title, link: j.link || '',\n      text: String(j.contentSnippet || j.content || j.summary || '').replace(/\\s+/g, ' ').slice(0, 500) } });\n  }\n}\nreturn out.length ? out : [{ json: { kind: 'none' } }];\n"
+      },
+      "id": "8d57f979-03c6-587c-b4e5-331fff758562",
+      "name": "Newest from each feed",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const topics = $('Settings').first().json.newsTopics || [];\nreturn (topics.length ? topics : ['']).map((topic) => ({ json: { topic } }));\n"
+      },
+      "id": "36be1671-69c1-57b4-bbe8-8fa1bfe43cbc",
+      "name": "Topic list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.searxngUrl }}/search",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.topic }}"
+            },
+            {
+              "name": "format",
+              "value": "json"
+            },
+            {
+              "name": "categories",
+              "value": "news"
+            },
+            {
+              "name": "time_range",
+              "value": "day"
+            },
+            {
+              "name": "language",
+              "value": "={{ $('Settings').first().json.searchLanguage }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0ad11b12-e2c3-5ca5-92ec-3615f0402007",
+      "name": "Search the news",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const s = $('Settings').first().json;\nconst per = Number(s.resultsPerTopic) || 3;\nconst topics = $('Topic list').all().map((i) => i.json.topic);\nconst items = $('Newest from each feed').all().map((i) => i.json).filter((j) => j.kind === 'news');\n$input.all().forEach((it, i) => {\n  const topic = topics[i];\n  if (!topic) return;\n  for (const r of (it.json.results || []).filter((r) => r.title && r.url).slice(0, per)) {\n    items.push({ kind: 'topic', source: topic, title: r.title, link: r.url,\n      text: String(r.content || '').replace(/\\s+/g, ' ').slice(0, 500) });\n  }\n});\nconst seen = new Set();\nconst unique = items.filter((j) => { const k = j.link || j.title; if (seen.has(k)) return false; seen.add(k); return true; });\nreturn unique.length ? unique.map((json) => ({ json })) : [{ json: { kind: 'none', title: 'No news today', text: '' } }];\n"
+      },
+      "id": "861c6bd2-f8f2-5181-936d-3c3651de402a",
+      "name": "Items to summarize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2160,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "c4bdc384-0088-5328-b36a-824aed605141",
+      "name": "One at a time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.hatUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.hatModel, stream: false, messages: [ { role: 'system', content: 'You summarize news. Reply with one short sentence in English, at most 25 words. No introduction.' }, { role: 'user', content: 'Title: ' + $json.title + '\\n' + ($json.text || '') } ] }) }}",
+        "options": {
+          "timeout": 120000
+        }
+      },
+      "id": "394b66fc-7a45-5966-bba2-888178790ebf",
+      "name": "Shorten with the AI HAT",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        460
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst items = $('Items to summarize').all().map((i) => i.json);\nconst answers = $input.all().map((i) => i.json);\nconst weather = $('Weather in words').first().json.weather;\nconst lines = [];\nconst links = [];\nitems.forEach((it, i) => {\n  if (it.kind === 'none') return;\n  let sentence = clean(answers[i]?.message?.content).split('\\n')[0];\n  if (!sentence || answers[i]?.error) sentence = it.title;      // the AI HAT didn't answer: use the headline\n  lines.push(`- [${it.source}] ${sentence}`);\n  if (it.link) links.push({ title: it.title, link: it.link });\n});\nconst notes = `${weather}\\n\\nNews:\\n${lines.join('\\n') || '- No news found.'}`;\nreturn [{ json: { notes, links } }];\n"
+      },
+      "id": "13451630-4924-5b8b-af8f-faeb8680615f",
+      "name": "Notes for the writer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2640,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ollamaUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.writerModel, stream: false, options: { temperature: 0.4, num_ctx: 8192 }, messages: [ { role: 'system', content: 'You write a short morning briefing in ' + $('Settings').first().json.language + '. Plain text only: no Markdown, no asterisks, no hashtags. Start with one sentence about the weather. Then list the most important news as short lines that start with \"• \". At most 250 words. Use only the notes you get.' }, { role: 'user', content: $json.notes } ] }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "20b6c5a3-d9d0-5dec-bef1-8d18fd69ebbd",
+      "name": "Write the briefing (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2880,
+        140
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst notes = $('Notes for the writer').first().json;\nconst ai = $input.first().json;\nlet body = clean(ai?.message?.content);\nif (!body || ai.error) body = notes.notes;                 // Ollama didn't answer: send the notes\nconst links = notes.links.slice(0, 8).map((l) => `• <a href=\"${attr(l.link)}\">${esc(cut(l.title, 80))}</a>`).join('\\n');\nconst head = '<b>Good morning ☀️</b>\\n\\n';\nconst tail = links ? `\\n\\n<b>Read more</b>\\n${links}` : '';\nconst text = head + esc(cut(body, 4000 - head.length - tail.length)) + tail;\nreturn [{ json: { text } }];\n"
+      },
+      "id": "91a93d35-e8bc-54c0-8e99-5a259541292c",
+      "name": "Telegram message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3120,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "7eb157e7-dcd7-5b10-afc3-5aaf27e7df78",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3360,
+        140
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every morning at 07:30": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Get the weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get the weather": {
+      "main": [
+        [
+          {
+            "node": "Weather in words",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Weather in words": {
+      "main": [
+        [
+          {
+            "node": "Feed list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Feed list": {
+      "main": [
+        [
+          {
+            "node": "Read the news feeds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the news feeds": {
+      "main": [
+        [
+          {
+            "node": "Newest from each feed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Newest from each feed": {
+      "main": [
+        [
+          {
+            "node": "Topic list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Topic list": {
+      "main": [
+        [
+          {
+            "node": "Search the news",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search the news": {
+      "main": [
+        [
+          {
+            "node": "Items to summarize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Items to summarize": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One at a time": {
+      "main": [
+        [
+          {
+            "node": "Notes for the writer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Shorten with the AI HAT",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Shorten with the AI HAT": {
+      "main": [
+        [
+          {
+            "node": "One at a time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Notes for the writer": {
+      "main": [
+        [
+          {
+            "node": "Write the briefing (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the briefing (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Telegram message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}

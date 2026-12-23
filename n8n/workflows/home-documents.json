@@ -1,0 +1,532 @@
+{
+  "id": "aisHomeDocs00001",
+  "name": "Home documents",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Home documents\n**Top:** every 10 minutes new files in `~/ai-server/n8n/files/inbox` (PDF, Word, text, Markdown, CSV) are added to pgvector, and Telegram tells you which.\n\n**Bottom:** a chat page that answers from those files with **gemma3:4b** and names the files it used. Open **Ask your documents** to copy its address.",
+        "height": 220,
+        "width": 520,
+        "color": 4
+      },
+      "id": "c5186950-b605-5b90-9793-9c1c55c97b1d",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      },
+      "id": "1ed616b1-645a-51a1-a8a8-6e04337654ba",
+      "name": "Every 10 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "205cd7b2-992b-5b8f-9bb2-ca443230e0a8",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "3b9d6c8c-1b80-54d0-85be-a8410b785c8b",
+              "name": "inbox",
+              "value": "/files/inbox",
+              "type": "string"
+            },
+            {
+              "id": "c1702a59-eddf-5f6a-977b-853ebbc2909f",
+              "name": "notify",
+              "value": true,
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9a94311c-072c-5127-b009-7cd4fea50bb2",
+      "name": "Settings (add)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "fileSelector": "={{ $json.inbox }}/*.{pdf,PDF,docx,DOCX,txt,TXT,md,MD,csv,CSV}",
+        "options": {}
+      },
+      "id": "49afd7e3-deef-5488-a4f3-ab63dd95eef0",
+      "name": "Read the inbox folder",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "removeItemsSeenInPreviousExecutions",
+        "dedupeValue": "={{ $json.fileName }}|{{ $json.fileSize }}",
+        "options": {
+          "historySize": 10000
+        }
+      },
+      "id": "68fa6e58-829f-5472-b94b-d24e4b5839da",
+      "name": "Only new files",
+      "type": "n8n-nodes-base.removeDuplicates",
+      "typeVersion": 2,
+      "position": [
+        720,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "tableName": "home_documents",
+        "options": {}
+      },
+      "id": "308592dc-cb89-59b5-bddf-0bba06540b76",
+      "name": "Add to pgvector",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        960,
+        300
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED__",
+          "name": "pgvector"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "embeddinggemma:300m"
+      },
+      "id": "358b68ba-8894-5963-90c2-e7c6a1abbd78",
+      "name": "Embeddings (add)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        900,
+        520
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "__CRED__",
+          "name": "Ollama CPU"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "binaryMode": "allInputData",
+        "loader": "auto",
+        "textSplittingMode": "simple",
+        "options": {
+          "metadata": {
+            "metadataValues": [
+              {
+                "name": "fileName",
+                "value": "={{ $json.fileName }}"
+              }
+            ]
+          }
+        }
+      },
+      "id": "b7c4f7f3-132e-52b0-9c95-29577125ba0c",
+      "name": "Read the file",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1060,
+        520
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nif (!$('Settings (add)').first().json.notify) return [];\nconst names = [...new Set($('Only new files').all().map((i) => i.json.fileName).filter(Boolean))];\nif (!names.length) return [];\nreturn [{ json: { text: `<b>📄 Added to your documents</b>\\n${names.map((n) => '• ' + esc(n)).join('\\n')}` } }];\n"
+      },
+      "id": "23c72982-aa03-5315-be83-791f924e9387",
+      "name": "Which files were added",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings (add)').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "d17f401d-f7d0-53fc-8b69-3eec98de648b",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "public": true,
+        "mode": "hostedChat",
+        "authentication": "none",
+        "initialMessages": "Hi! Ask me anything about your documents: manuals, warranties, contracts…",
+        "options": {
+          "title": "Home documents",
+          "subtitle": "Answers come from the files in n8n/files/inbox",
+          "inputPlaceholder": "Ask a question…",
+          "responseMode": "lastNode"
+        }
+      },
+      "id": "66b5f00e-44a7-5bfe-a841-dfbb5ec421d7",
+      "name": "Ask your documents",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        760
+      ],
+      "webhookId": "__DOCS_CHAT_ID__"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "179dbf5a-4333-5f83-8178-ae45d232532d",
+              "name": "topK",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "3eb36be7-f37e-5a54-8d08-05ce6f830170",
+              "name": "writerModel",
+              "value": "gemma3:4b",
+              "type": "string"
+            },
+            {
+              "id": "c14274fb-7c23-5d26-9d49-e6f8d3423500",
+              "name": "ollamaUrl",
+              "value": "http://host.docker.internal:11434",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9c73d727-bcb1-5390-b6a7-6676c109b79f",
+      "name": "Settings (ask)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "tableName": "home_documents",
+        "prompt": "={{ $('Ask your documents').first().json.chatInput }}",
+        "topK": "={{ $json.topK }}",
+        "includeDocumentMetadata": true,
+        "options": {}
+      },
+      "id": "739aefc9-f56d-51f2-ad00-f02f374935aa",
+      "name": "Find matching passages",
+      "type": "@n8n/n8n-nodes-langchain.vectorStorePGVector",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        760
+      ],
+      "credentials": {
+        "postgres": {
+          "id": "__CRED__",
+          "name": "pgvector"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": "embeddinggemma:300m"
+      },
+      "id": "8eb1ad1e-a6cf-5455-8307-47a10278f2ac",
+      "name": "Embeddings (ask)",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOllama",
+      "typeVersion": 1,
+      "position": [
+        480,
+        980
+      ],
+      "credentials": {
+        "ollamaApi": {
+          "id": "__CRED__",
+          "name": "Ollama CPU"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const question = String($('Ask your documents').first().json.chatInput || '').trim();\nconst passages = [];\nconst files = [];\nfor (const item of $input.all()) {\n  const doc = item.json.document;\n  if (!doc || !doc.pageContent) continue;\n  const name = doc.metadata?.fileName || 'unknown file';\n  passages.push(`[${name}]\\n${doc.pageContent}`);\n  if (passages.length <= 3 && !files.includes(name)) files.push(name);   // sources = files of the 3 best passages\n}\nconst noDocs = passages.length === 0;\nconst tableMissing = /does not exist|relation/i.test(JSON.stringify($input.first().json.error || ''));\nreturn [{ json: { question, context: passages.join('\\n\\n---\\n\\n'), files, noDocs, tableMissing } }];\n"
+      },
+      "id": "1b1ff4cb-331d-5eb2-9f6a-0d8817b7d3df",
+      "name": "Build the question",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings (ask)').first().json.ollamaUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings (ask)').first().json.writerModel, stream: false, options: { temperature: 0.2, num_ctx: 8192 }, messages: [ { role: 'system', content: 'You answer questions using only the passages below, which come from the user\\'s own documents. Each passage starts with its file name in brackets. Answer in the language of the question and keep it short. If the passages do not contain the answer, say that you could not find it in the documents.\\n\\nPassages:\\n' + ($json.context || '(none)') }, { role: 'user', content: $json.question } ] }) }}",
+        "options": {
+          "timeout": 600000
+        }
+      },
+      "id": "3455eb73-ac1e-594b-98e9-b5fc430f845d",
+      "name": "Answer (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        760
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $('Build the question').first().json;\nif (q.tableMissing || (q.noDocs && !q.context)) {\n  return [{ json: { output: 'I don\\'t have any documents yet. Put PDF, Word or text files into ~/ai-server/n8n/files/inbox on the Pi: they are added every 10 minutes.' } }];\n}\nconst a = $input.first().json;\nif (a.error || !a.message) {\n  return [{ json: { output: 'Sorry, the model on the Pi didn\\'t answer. Is Ollama running? (' + String(a.error?.message || a.error || 'no answer').slice(0, 200) + ')' } }];\n}\nlet output = String(a.message.content || '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').trim();\nif (q.files.length) output += `\\n\\nSources: ${q.files.join(', ')}`;\nreturn [{ json: { output } }];\n"
+      },
+      "id": "e450c786-010f-5604-a27c-d31168c482f1",
+      "name": "Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        760
+      ]
+    }
+  ],
+  "connections": {
+    "Every 10 minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings (add)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings (add)": {
+      "main": [
+        [
+          {
+            "node": "Read the inbox folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the inbox folder": {
+      "main": [
+        [
+          {
+            "node": "Only new files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only new files": {
+      "main": [
+        [
+          {
+            "node": "Add to pgvector",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add to pgvector": {
+      "main": [
+        [
+          {
+            "node": "Which files were added",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Which files were added": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (add)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Add to pgvector",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read the file": {
+      "ai_document": [
+        [
+          {
+            "node": "Add to pgvector",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask your documents": {
+      "main": [
+        [
+          {
+            "node": "Settings (ask)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings (ask)": {
+      "main": [
+        [
+          {
+            "node": "Find matching passages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find matching passages": {
+      "main": [
+        [
+          {
+            "node": "Build the question",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build the question": {
+      "main": [
+        [
+          {
+            "node": "Answer (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Answer (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings (ask)": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Find matching passages",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}

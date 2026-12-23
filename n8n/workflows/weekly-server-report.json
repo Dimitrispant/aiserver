@@ -1,0 +1,452 @@
+{
+  "id": "aisWeeklyReport1",
+  "name": "Weekly server report",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Weekly server report\nEvery Monday at 09:00: monitor status and 24-hour uptime from your Uptime Kuma status page (slug `ai`), container state and automatic restarts from Portainer, and how much space your models use. **gemma3:1b** turns it into five lines; the details follow below them.",
+        "height": 220,
+        "width": 480,
+        "color": 4
+      },
+      "id": "2ce8aeb2-23f8-5fb2-ba4f-6cb30f07840a",
+      "name": "Note 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "3c0d54f6-06a0-5913-aa05-a12bb1aab8fc",
+      "name": "Every Monday at 09:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "4afe9019-a640-59be-af0f-b013b7fbf739",
+              "name": "chatId",
+              "value": "__TELEGRAM_CHAT_ID__",
+              "type": "string"
+            },
+            {
+              "id": "9fcfe91a-2bfd-5abb-924f-4cbd34755e02",
+              "name": "uptimeKumaUrl",
+              "value": "http://uptime-kuma:3001",
+              "type": "string"
+            },
+            {
+              "id": "74f18efb-2554-5800-9f4c-d9f8200613cc",
+              "name": "statusPageSlug",
+              "value": "ai",
+              "type": "string"
+            },
+            {
+              "id": "5148b1be-a947-5fe8-a9b7-6d34f533aeb5",
+              "name": "portainerUrl",
+              "value": "https://portainer:9443",
+              "type": "string"
+            },
+            {
+              "id": "2189ec84-aada-50c7-a5b4-90584469fd61",
+              "name": "portainerEnvId",
+              "value": "__PORTAINER_ENV_ID__",
+              "type": "string"
+            },
+            {
+              "id": "1f097405-0fc0-5e69-9e2d-d406ea3ef24b",
+              "name": "reportModel",
+              "value": "gemma3:1b",
+              "type": "string"
+            },
+            {
+              "id": "1df15fd0-72a5-5aba-bcc8-22c65e946792",
+              "name": "hatUrl",
+              "value": "http://host.docker.internal:8000",
+              "type": "string"
+            },
+            {
+              "id": "e387bb02-a8fa-5b52-919a-d87fd67e5b26",
+              "name": "ollamaUrl",
+              "value": "http://host.docker.internal:11434",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "ba590c51-4c0e-51fe-ade9-49627b267908",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.uptimeKumaUrl }}/api/status-page/{{ $('Settings').first().json.statusPageSlug }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "96c7de4c-7a04-553f-bb4b-ef0f7d961524",
+      "name": "Status page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.uptimeKumaUrl }}/api/status-page/heartbeat/{{ $('Settings').first().json.statusPageSlug }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "a40689d7-2bdf-5cd9-8863-702728b95dbb",
+      "name": "Heartbeats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.ollamaUrl }}/api/tags",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "0eaebbad-5b0c-5c86-a8b8-8f19c2a7ef30",
+      "name": "Ollama models",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        960,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.hatUrl }}/api/tags",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "52ee7199-35b4-576e-a64d-bf774fe284cd",
+      "name": "AI HAT models",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1200,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.portainerUrl }}/api/endpoints/{{ $('Settings').first().json.portainerEnvId }}/docker/containers/json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "all",
+              "value": "true"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 20000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "2a267f51-5a2a-52bd-82a9-6bc2910772ff",
+      "name": "Containers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1440,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED__",
+          "name": "Portainer API"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Settings').first().json.portainerUrl }}/api/endpoints/{{ $('Settings').first().json.portainerEnvId }}/docker/containers/{{ $json.Id }}/json",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 20000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "5a338219-0686-5be5-83f1-06dbae3127f2",
+      "name": "Container details",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1680,
+        300
+      ],
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED__",
+          "name": "Portainer API"
+        }
+      },
+      "alwaysOutputData": true,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const page = $('Status page').first().json;\nconst beats = $('Heartbeats').first().json;\nconst lines = [];\nconst problems = [];\nconst monitors = [];\nfor (const g of page.publicGroupList || []) for (const m of g.monitorList || []) monitors.push(m);\nfor (const m of monitors) {\n  const list = beats.heartbeatList?.[m.id] || beats.heartbeatList?.[String(m.id)] || [];\n  const last = list[list.length - 1];\n  const status = last ? ({ 0: 'DOWN', 1: 'up', 2: 'pending', 3: 'maintenance' }[last.status] ?? '?') : 'no data';\n  const up = beats.uptimeList?.[`${m.id}_24`];\n  const pct = typeof up === 'number' ? (up * 100).toFixed(1) + '%' : '?';\n  lines.push(`${m.name}: ${status}, ${pct} up in the last 24 h`);\n  if (status === 'DOWN' || (typeof up === 'number' && up < 0.99)) problems.push(`${m.name} is ${status} (${pct} uptime)`);\n}\nif (page.error || !monitors.length) lines.push('Uptime Kuma: no status page with this slug, or it has no monitors.');\nconst containers = $('Container details').all().map((i) => i.json).filter((j) => j.Name);\nconst cLines = containers.map((j) => {\n  const name = j.Name.replace(/^\\//, '');\n  if (j.RestartCount > 0) problems.push(`${name} restarted itself ${j.RestartCount} times`);\n  if (j.State?.Status !== 'running') problems.push(`${name} is ${j.State?.Status}`);\n  return `${name}: ${j.State?.Status}, started ${String(j.State?.StartedAt || '').slice(0, 10)}, ${j.RestartCount} automatic restart${j.RestartCount === 1 ? '' : 's'}`;\n});\nif (!containers.length) cLines.push('Portainer: no answer (check PORTAINER_API_KEY and PORTAINER_ENV_ID).');\nconst gb = (list) => (list.reduce((a, m) => a + (m.size || 0), 0) / 1e9).toFixed(1);\nconst om = $('Ollama models').first().json.models || [];\nconst hm = $('AI HAT models').first().json.models || [];\nconst models = `Ollama: ${om.length} models, ${gb(om)} GB. AI HAT: ${hm.length} models, ${gb(hm)} GB.`;\nconst facts = `Monitors:\\n${lines.join('\\n')}\\n\\nContainers:\\n${cLines.join('\\n')}\\n\\nModels:\\n${models}\\n\\nProblems:\\n${problems.join('\\n') || 'none'}`;\nconst fallback = [\n  problems.length ? `• Problems: ${problems.join('; ')}.` : '• No problems this week.',\n  `• ${monitors.length} monitors checked.`,\n  `• ${containers.filter((j) => j.State?.Status === 'running').length} of ${containers.length} containers running.`,\n  `• ${models}`,\n].join('\\n');\nreturn [{ json: { facts, fallback, monitorLines: lines, containerLines: cLines, models } }];\n"
+      },
+      "id": "febd9760-f262-5c23-ac76-49c85bc4c785",
+      "name": "Collect the facts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Settings').first().json.ollamaUrl }}/api/chat",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: $('Settings').first().json.reportModel, stream: false, options: { temperature: 0.2, num_ctx: 8192 }, messages: [ { role: 'system', content: 'You write a weekly report about a home AI server. Write exactly five short lines in English, each starting with \"• \". Mention problems first: anything down, low uptime, automatic restarts. If everything is fine, say so. Plain text only, use only the facts.' }, { role: 'user', content: $json.facts } ] }) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "e98f7cff-a29d-539f-a71f-aeb85b659acb",
+      "name": "Write the report (Ollama)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2160,
+        300
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');\nconst attr = (s) => esc(s).replace(/\"/g, '&quot;');\nconst cut = (s, n) => { s = String(s ?? '').trim(); return s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s; };\nconst clean = (s) => String(s ?? '').replace(/<think>[\\s\\S]*?<\\/think>/gi, '').replace(/\\*\\*|__|^#+\\s*/gm, '').trim();\nconst f = $('Collect the facts').first().json;\nconst a = $input.first().json;\nlet summary = clean(a?.message?.content);\nif (!summary || a.error) summary = f.fallback;\nconst details = `<b>Monitors</b>\\n${esc(f.monitorLines.join('\\n'))}\\n\\n<b>Containers</b>\\n${esc(f.containerLines.join('\\n'))}\\n\\n<b>Models</b>\\n${esc(f.models)}`;\nconst head = '<b>📊 Weekly server report</b>\\n\\n';\nconst text = cut(head + esc(cut(summary, 1200)) + '\\n\\n' + details, 4096);\nreturn [{ json: { text } }];\n"
+      },
+      "id": "e0ed957f-c9f8-5611-866e-56d14ab75519",
+      "name": "Telegram message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2400,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.chatId }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true,
+          "parse_mode": "HTML"
+        }
+      },
+      "id": "de56b36b-06b5-5cb5-adfa-e9955a9868cb",
+      "name": "Send to Telegram",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2640,
+        300
+      ],
+      "credentials": {
+        "telegramApi": {
+          "id": "__CRED__",
+          "name": "Telegram bot"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Every Monday at 09:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Status page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Status page": {
+      "main": [
+        [
+          {
+            "node": "Heartbeats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Heartbeats": {
+      "main": [
+        [
+          {
+            "node": "Ollama models",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ollama models": {
+      "main": [
+        [
+          {
+            "node": "AI HAT models",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI HAT models": {
+      "main": [
+        [
+          {
+            "node": "Containers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Containers": {
+      "main": [
+        [
+          {
+            "node": "Container details",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Container details": {
+      "main": [
+        [
+          {
+            "node": "Collect the facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Collect the facts": {
+      "main": [
+        [
+          {
+            "node": "Write the report (Ollama)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write the report (Ollama)": {
+      "main": [
+        [
+          {
+            "node": "Telegram message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram message": {
+      "main": [
+        [
+          {
+            "node": "Send to Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false,
+  "tags": [],
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "source": "ai-server"
+  }
+}
