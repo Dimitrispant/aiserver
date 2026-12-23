@@ -78,6 +78,9 @@ services:
       TZ: "${TZ}"
       GENERIC_TIMEZONE: "${TZ}"               # for Schedule triggers
       WEBHOOK_URL: "http://${PI5_IP}:5678/"   # address shown on webhook nodes
+      N8N_WEBHOOK_URL: "http://${PI5_IP}:5678/"   # same, newer name (also used for test URLs)
+      # Only for Gmail with Google sign-in: http://localhost:5678/ (AUTOMATIONS.md).
+      N8N_EDITOR_BASE_URL: "${N8N_EDITOR_BASE_URL:-}"
       N8N_SECURE_COOKIE: "false"              # allows login over plain http:// on your network
       N8N_DIAGNOSTICS_ENABLED: "false"        # no usage data sent to n8n
       N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"

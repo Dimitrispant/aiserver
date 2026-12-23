@@ -338,7 +338,7 @@ The dashboard only opens at addresses it knows. Add both to `.env`, for example 
 
 ## Automations
 
-Six ready-made n8n workflows are in `n8n/workflows/`: a morning briefing, email triage, a weekly research digest,
+Six ready-made n8n workflows are in `n8n/workflows/`: a morning briefing, email triage (over IMAP, or Gmail with Google sign-in), a weekly research digest,
 searchable home documents with a chat page, self-healing alerts and a weekly server report. They use the HAT for short jobs,
 Ollama for writing, and send their results to Telegram. **[AUTOMATIONS.md](AUTOMATIONS.md)** explains each one; setting them up takes one script:
 
