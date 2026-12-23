@@ -10,13 +10,15 @@
 #  "Portainer API", "pgvector", "Ollama CPU") unless they exist, links every
 #  workflow to your credentials by name, and fills in your Telegram chat ID.
 #  A workflow whose credential is still missing is skipped: create it in n8n
-#  and run this again. See AUTOMATIONS.md.
+#  and run this again. Email triage comes in two versions: the one for your
+#  mail credential is imported ("Mail" for IMAP, "Gmail" for Google sign-in).
+#  See AUTOMATIONS.md.
 # ─────────────────────────────────────────────────────────────────────────────
 set -euo pipefail
 # shellcheck source=scripts/lib.sh
 . "$(dirname "$0")/lib.sh"
 
-usage() { sed -n '3,13p' "$0" | sed -E 's/^# {0,2}//'; exit 1; }
+usage() { sed -n '3,15p' "$0" | sed -E 's/^# {0,2}//'; exit 1; }
 force=false
 case "${1:-}" in
   "") ;;
@@ -126,8 +128,11 @@ makeable = {
 why_missing = {
     ("httpHeaderAuth", "Portainer API"): "set PORTAINER_API_KEY in .env (README step 10)",
     ("postgres", "pgvector"): "set PGVECTOR_PASSWORD in .env",
-    ("imap", "Mail"): "create it in n8n: Credentials → Add credential → IMAP, name it Mail",
 }
+# Email triage comes in two versions. One mail credential is enough:
+# "Mail" (IMAP, also Gmail with an app password) or "Gmail" (Google sign-in).
+mail_keys = [("imap", "Mail"), ("gmailOAuth2", "Gmail")]
+has_mail = any(k in have for k in mail_keys)
 
 files = sorted(pathlib.Path("n8n/workflows").glob("*.json"))
 workflows = []
@@ -144,6 +149,7 @@ for f, data in workflows:
             needed[(ctype, ref["name"])] = True
 
 new_creds, report, links = [], [], dict(have)
+mail_reported = False
 for key in needed:
     if key in have:
         report.append(f"linked\t{key[1]}")
@@ -152,6 +158,10 @@ for key in needed:
         new_creds.append({"id": cid, "name": key[1], "type": key[0], "data": makeable[key]})
         links[key] = cid
         report.append(f"created\t{key[1]}")
+    elif key in mail_keys:
+        if not has_mail and not mail_reported:
+            report.append("missing\tMail or Gmail\tcreate one of them in n8n (AUTOMATIONS.md, step 2)")
+            mail_reported = True
     else:
         report.append(f"missing\t{key[1]}\t{why_missing.get(key, 'create it in n8n')}")
 (tmp / "new-creds.json").write_text(json.dumps(new_creds))
@@ -173,14 +183,20 @@ for f, data in workflows:
     for k, v in fill.items():
         text = text.replace(k, v)
     data = json.loads(text)
-    missing = []
+    missing, missing_keys = [], set()
     for node in data["nodes"]:
         for ctype, ref in (node.get("credentials") or {}).items():
             cid = links.get((ctype, ref["name"]))
             if cid:
                 ref["id"] = cid
-            elif ref["name"] not in missing:
-                missing.append(ref["name"])
+            else:
+                missing_keys.add((ctype, ref["name"]))
+                if ref["name"] not in missing:
+                    missing.append(ref["name"])
+    if missing and has_mail and missing_keys <= set(mail_keys):
+        other = "Gmail" if ("imap", "Mail") in missing_keys else "Mail"
+        plan.append(f"unused\t{wid}\t{name}\tnot needed, you read mail with the {other} credential")
+        continue
     if missing:
         plan.append(f"missing\t{wid}\t{name}\t{', '.join(missing)}")
         continue
@@ -207,6 +223,7 @@ imported=0
 while IFS=$'\t' read -r state wid name missing; do
   case "$state" in
     exists) ok "$name is already in n8n (--force replaces it)" ;;
+    unused) ok "$name: $missing" ;;
     missing) warn "$name skipped: needs the credential $missing" ;;
     import)
       if n8n_cli sh -c 'cat >/tmp/ai-workflow.json && n8n import:workflow --input=/tmp/ai-workflow.json >/dev/null 2>&1; s=$?; rm -f /tmp/ai-workflow.json; exit $s' \
